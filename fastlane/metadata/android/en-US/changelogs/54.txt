@@ -1,0 +1,1 @@
+- The build log can be copied: a button in its header copies the whole log, a long press copies a single line
