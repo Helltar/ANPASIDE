@@ -6,6 +6,7 @@
     <string name="msg.install_start">Встановлення компілятора…</string>
     <string name="msg.install_ok">Компілятор встановлено</string>
     <string name="msg.saved">Збережено</string>
+    <string name="msg.copied">Скопійовано в буфер обміну</string>
     <string name="msg.no_open_project">Жоден проєкт не відкрито</string>
     <string name="msg.build_successfully">Збірка успішно завершена</string>
     <string name="msg.building">Збірка…</string>
@@ -77,6 +78,7 @@
 
     <string name="pmenu.tab.close">Закрити</string>
     <string name="lbl.log">Лог</string>
+    <string name="lbl.log.copy">Копіювати лог</string>
     <string name="lbl.log.clear">Очистити лог</string>
     <string name="lbl.log.hide">Приховати лог</string>
     <string name="lbl.project_files">Файли проєкту</string>

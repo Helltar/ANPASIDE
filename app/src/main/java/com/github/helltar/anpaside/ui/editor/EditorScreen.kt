@@ -1,5 +1,7 @@
 package com.github.helltar.anpaside.ui.editor
 
+import android.content.ClipData
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,10 +43,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +80,7 @@ fun EditorScreen(
     val activity = LocalActivity.current
     val focusManager = LocalFocusManager.current
     val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -84,6 +89,8 @@ fun EditorScreen(
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     val savedMessage = stringResource(R.string.msg_saved)
+    val copiedMessage = stringResource(R.string.msg_copied)
+    val logLabel = stringResource(R.string.lbl_log)
     val noShareAppMessage = stringResource(R.string.err_no_share_app)
     var logVisible by rememberSaveable { mutableStateOf(false) }
     var seenErrors by rememberSaveable { mutableIntStateOf(workspaceViewModel.errorCount) }
@@ -131,6 +138,17 @@ fun EditorScreen(
     fun share(filePath: String) {
         if (!shareFile(context, filePath, workspaceViewModel::reportError)) {
             scope.launch { snackbarHostState.showSnackbar(noShareAppMessage) }
+        }
+    }
+
+    fun copyLog(text: String) {
+        scope.launch {
+            clipboard.setClipEntry(ClipData.newPlainText(logLabel, text).toClipEntry())
+
+            // android 13 and later confirm a copy themselves
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                snackbarHostState.showSnackbar(copiedMessage)
+            }
         }
     }
 
@@ -370,6 +388,7 @@ fun EditorScreen(
                 if (logVisible) {
                     LogPanel(
                         messages = workspaceViewModel.logEntries,
+                        onCopy = ::copyLog,
                         onClear = workspaceViewModel::clearLog,
                         onHide = { logVisible = false },
                         onErrorClick = workspaceViewModel::openCompilerError

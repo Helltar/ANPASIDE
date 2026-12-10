@@ -8,6 +8,7 @@
     <string name="msg.install_start">Installing compiler…</string>
     <string name="msg.install_ok">Compiler installed</string>
     <string name="msg.saved">Saved</string>
+    <string name="msg.copied">Copied to clipboard</string>
     <string name="msg.no_open_project">No project is open</string>
     <string name="msg.build_successfully">Build completed successfully</string>
     <string name="msg.building">Building…</string>
@@ -76,6 +77,7 @@
 
     <string name="pmenu.tab.close">Close</string>
     <string name="lbl.log">Log</string>
+    <string name="lbl.log.copy">Copy log</string>
     <string name="lbl.log.clear">Clear log</string>
     <string name="lbl.log.hide">Hide log</string>
     <string name="lbl.project_files">Project files</string>

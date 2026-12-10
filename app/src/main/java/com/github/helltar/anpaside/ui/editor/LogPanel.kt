@@ -1,7 +1,7 @@
 package com.github.helltar.anpaside.ui.editor
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +41,7 @@ private val ErrorLocationPattern =
 @Composable
 fun LogPanel(
     messages: List<LogEntry>,
+    onCopy: (String) -> Unit,
     onClear: () -> Unit,
     onHide: () -> Unit,
     onErrorClick: (String, Int) -> Unit,
@@ -62,6 +63,17 @@ fun LogPanel(
             modifier = Modifier.fillMaxWidth()
         ) {
             Spacer(Modifier.weight(1f))
+
+            IconButton(
+                onClick = { onCopy(messages.joinToString("\n") { it.text }) },
+                enabled = messages.isNotEmpty()
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_content_copy),
+                    contentDescription = stringResource(R.string.lbl_log_copy),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
 
             IconButton(onClick = onClear) {
                 Icon(
@@ -95,14 +107,17 @@ fun LogPanel(
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall,
                     textDecoration = if (location != null) TextDecoration.Underline else null,
+                    // a tap opens an error location, a long press copies the line, whatever it is
                     modifier = Modifier
-                        .let {
-                            if (location == null) {
-                                it
-                            } else {
-                                it.clickable { onErrorClick(location.first, location.second) }
-                            }
-                        }
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = {
+                                if (location != null) {
+                                    onErrorClick(location.first, location.second)
+                                }
+                            },
+                            onLongClick = { onCopy(message.text) }
+                        )
                         .padding(bottom = 2.dp)
                 )
             }
