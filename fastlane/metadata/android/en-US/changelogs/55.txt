@@ -1,0 +1,2 @@
+- Net library: WebSocket and encrypted connections, by the addresses ws://, wss:// and ssl://
+- An encrypted connection checks the certificate of the server
