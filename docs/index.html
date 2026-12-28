@@ -829,8 +829,8 @@ end.</pre>
     <h4 id="bundled-net">Net</h4>
     <p>For a chat, or a game that talks to its server. The built-in <a href="#cat-httpconnectivity">HTTP</a>
     functions make one request and wait for its answer, so a program built on them can only ask the
-    server again and again whether something new has arrived. Net keeps one TCP connection open,
-    with text going both ways as lines in UTF-8:</p>
+    server again and again whether something new has arrived. Net keeps one connection open, with
+    text going both ways in UTF-8:</p>
 <pre class="code">program chat;
 uses Net;
 var ok, y: integer;
@@ -852,14 +852,31 @@ begin
 end.</pre>
     <p>Connecting, receiving and sending happen in the background, so no function waits on the
     network and the loop keeps drawing. Text sent while still connecting goes out once the
-    connection is up. A line ends at <code>chr(10)</code>, and a <code>chr(13)</code> before it is
-    dropped; for a protocol that wants <code>chr(13) + chr(10)</code>, <code>net_write</code> sends
-    text exactly as given. Lines received before the connection closed can still be read. There is
-    one connection at a time, and <code>net_open</code> closes the one before it.</p>
-    <p>The server is anything that speaks lines over TCP. From ANPASIDE&#x27;s emulator, a server
-    on the same computer is at <code>10.0.2.2</code>. Nothing is encrypted, so passwords do not
-    belong on such a connection. On an old phone it needs MIDP 2.0, and the phone may ask the user
-    before connecting.</p>
+    connection is up. Lines received before the connection closed can still be read. There is one
+    connection at a time, and <code>net_open</code> closes the one before it.</p>
+    <p>The address says what kind of connection it is, and the functions work the same way over
+    each. All but the first are there since 2.10.0:</p>
+    <table class="plain">
+      <tbody>
+        <tr><td><code>host:port</code></td><td>lines over TCP, also written <code>socket://host:port</code></td></tr>
+        <tr><td><code>ssl://host:port</code></td><td>lines over TCP, encrypted</td></tr>
+        <tr><td><code>ws://host/path</code></td><td>a WebSocket, port 80 unless given</td></tr>
+        <tr><td><code>wss://host/path</code></td><td>a WebSocket, encrypted, port 443 unless given</td></tr>
+      </tbody>
+    </table>
+    <p>Over TCP the server is anything that speaks lines. A line ends at <code>chr(10)</code>, and a
+    <code>chr(13)</code> before it is dropped; for a protocol that wants
+    <code>chr(13) + chr(10)</code>, <code>net_write</code> sends text exactly as given. From
+    ANPASIDE&#x27;s emulator, a server on the same computer is at <code>10.0.2.2</code>.</p>
+    <p>A WebSocket begins as an HTTP request, so it passes where bare TCP does not: through
+    Cloudflare and to hosts that only take HTTP. The server is any WebSocket server, such as the
+    <code>ws</code> package of Node.js. One <code>net_send</code> is one message there, and one message
+    from the server is one <code>net_read</code>. The library keeps a silent connection alive by
+    itself.</p>
+    <p>Passwords belong only on <code>ssl://</code> and <code>wss://</code>. ANPASIDE&#x27;s emulator and
+    the APKs it exports check the certificate of the server and refuse a self-signed one; J2ME Loader
+    encrypts but accepts any certificate. An old phone needs MIDP 2.0, may ask the user before
+    connecting, and rarely knows a version of TLS that servers still accept.</p>
     <p>All functions: <a href="#cat-net">Net reference</a>.</p>
   </section>
 
@@ -2633,9 +2650,9 @@ until false;</pre></details>
 <article class="fn" id="fn-net-net-open" data-name="net_open">
   <h4><a href="#fn-net-net-open">net_open</a></h4>
   <pre class="sig">function net_open(address: string): integer;</pre>
-  <p>Starts connecting to <code>address</code>, written <code>host:port</code> or <code>socket://host:port</code>, and closes the connection opened before. Returns 1 if the address is well formed and 0 if not; whether the connection succeeds shows later in <code>net_status</code>.</p>
+  <p>Starts connecting to <code>address</code> and closes the connection opened before. The address is <code>host:port</code> or <code>socket://host:port</code> for lines over TCP, <code>ssl://host:port</code> for the same encrypted, <code>ws://host/path</code> for a WebSocket and <code>wss://host/path</code> for an encrypted one, where the port may be left out. Returns 1 if the address is well formed and 0 if not, as with a space in it; whether the connection succeeds shows later in <code>net_status</code>.</p>
   <details><summary>Example</summary>
-<pre class="code">ok := net_open(&#x27;chat.example.com:7777&#x27;);
+<pre class="code">ok := net_open(&#x27;wss://chat.example.com/room&#x27;);
 while net_status = 1 do Delay(50);</pre></details>
   <p class="see">See also <a href="#fn-net-net-status">net_status</a> <a href="#fn-net-net-close">net_close</a></p>
 </article>
@@ -2650,7 +2667,7 @@ while net_status = 1 do Delay(50);</pre></details>
 <article class="fn" id="fn-net-net-send" data-name="net_send">
   <h4><a href="#fn-net-net-send">net_send</a></h4>
   <pre class="sig">function net_send(text: string): integer;</pre>
-  <p>Sends <code>text</code> followed by <code>chr(10)</code>. It is queued and sent in the background, also while still connecting. Returns 1 when queued, 0 when there is no connection.</p>
+  <p>Sends <code>text</code> followed by <code>chr(10)</code>, or as one message, without it, over a WebSocket. It is queued and sent in the background, also while still connecting. Returns 1 when queued, 0 when there is no connection.</p>
   <details><summary>Example</summary>
 <pre class="code">ok := net_send(&#x27;hello&#x27;);</pre></details>
   <p class="see">See also <a href="#fn-net-net-write">net_write</a></p>
@@ -2658,7 +2675,7 @@ while net_status = 1 do Delay(50);</pre></details>
 <article class="fn" id="fn-net-net-write" data-name="net_write">
   <h4><a href="#fn-net-net-write">net_write</a></h4>
   <pre class="sig">function net_write(text: string): integer;</pre>
-  <p>Sends <code>text</code> exactly as it is, without a line break, for a protocol that ends lines with <code>chr(13) + chr(10)</code> or answers a prompt on the same line. Returns as <code>net_send</code> does.</p>
+  <p>Sends <code>text</code> exactly as it is, without a line break, for a protocol that ends lines with <code>chr(13) + chr(10)</code> or answers a prompt on the same line. Over a WebSocket it is the same as <code>net_send</code>. Returns as <code>net_send</code> does.</p>
   <details><summary>Example</summary>
 <pre class="code">ok := net_write(&#x27;NICK goar&#x27; + chr(13) + chr(10));</pre></details>
   <p class="see">See also <a href="#fn-net-net-send">net_send</a></p>
@@ -2666,13 +2683,13 @@ while net_status = 1 do Delay(50);</pre></details>
 <article class="fn" id="fn-net-net-lines" data-name="net_lines">
   <h4><a href="#fn-net-net-lines">net_lines</a></h4>
   <pre class="sig">function net_lines: integer;</pre>
-  <p>The number of received lines waiting to be read. An empty line counts too, which is why this, and not an empty <code>net_read</code>, says whether one is waiting.</p>
+  <p>The number of received lines, or messages of a WebSocket, waiting to be read. An empty line counts too, which is why this, and not an empty <code>net_read</code>, says whether one is waiting.</p>
   <p class="see">See also <a href="#fn-net-net-read">net_read</a></p>
 </article>
 <article class="fn" id="fn-net-net-read" data-name="net_read">
   <h4><a href="#fn-net-net-read">net_read</a></h4>
   <pre class="sig">function net_read: string;</pre>
-  <p>The next received line, without its line break, or an empty string when none is waiting. Text arrives as UTF-8; bytes that are not valid UTF-8 read as �. A line longer than 64 KB arrives in pieces of 64 KB. Lines that arrived before the connection closed can still be read until the next <code>net_open</code>.</p>
+  <p>The next received line, or message of a WebSocket, without its line break, or an empty string when none is waiting. Text arrives as UTF-8; bytes that are not valid UTF-8 read as �. A line longer than 64 KB arrives in pieces of 64 KB. Lines that arrived before the connection closed can still be read until the next <code>net_open</code>.</p>
   <details><summary>Example</summary>
 <pre class="code">while net_lines &gt; 0 do
   ok := FormAddString(net_read);</pre></details>
@@ -2681,7 +2698,7 @@ while net_status = 1 do Delay(50);</pre></details>
 <article class="fn" id="fn-net-net-error" data-name="net_error">
   <h4><a href="#fn-net-net-error">net_error</a></h4>
   <pre class="sig">function net_error: string;</pre>
-  <p>Why the connection failed, in the words of the runtime, or an empty string.</p>
+  <p>Why the connection failed, in the words of the runtime, or an empty string. A certificate that was refused and a server that does not answer as a WebSocket are explained here too.</p>
   <p class="see">See also <a href="#fn-net-net-status">net_status</a></p>
 </article>
 <article class="fn" id="fn-net-net-close" data-name="net_close">

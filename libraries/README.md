@@ -238,19 +238,31 @@ end.
 ```
 
 The built-in HTTP functions make one request and wait for its answer, so a chat built on them can
-only ask the server again and again whether something new arrived. This is one TCP connection
-that stays open, with text going both ways as lines in UTF-8. Connecting, receiving and sending
-happen on threads of their own, so no function ever waits on the network: the loop keeps
-drawing, polls `net_lines` and reads what has arrived.
+only ask the server again and again whether something new arrived. This is one connection that
+stays open, with text going both ways in UTF-8. Connecting, receiving and sending happen on
+threads of their own, so no function ever waits on the network: the loop keeps drawing, polls
+`net_lines` and reads what has arrived.
+
+The address says what kind of connection it is, and the functions work the same way over each:
+
+| Address | Connection |
+|---|---|
+| `host:port`, `socket://host:port` | lines over plain TCP |
+| `ssl://host:port` | lines over TCP, encrypted with TLS |
+| `ws://host/path` | the messages of a WebSocket, port 80 unless given as `ws://host:port/path` |
+| `wss://host/path` | the messages of a WebSocket, encrypted with TLS, port 443 unless given |
+
+An address with a space or a line break in it is refused, so a name a player typed has to be
+cleaned of them before it goes into the path.
 
 | Function | Does |
 |---|---|
-| `net_open(address)` | starts connecting to `host:port` (or `socket://host:port`), closing the connection opened before; 1 if the address is well formed, 0 otherwise |
+| `net_open(address)` | starts connecting to `address`, closing the connection opened before; 1 if the address is well formed, 0 otherwise |
 | `net_status` | 1 while connecting, 2 when connected, 0 when closed (never opened, `net_close`, or closed by the server), -1 when connecting or the connection failed |
-| `net_send(text)` | sends `text` and a line break; 1 when queued, 0 when there is no connection |
-| `net_write(text)` | sends `text` as it is, without a line break; returns as `net_send` |
-| `net_lines` | the number of received lines waiting |
-| `net_read` | the next received line without its line break, an empty string when none is waiting |
+| `net_send(text)` | sends `text` and a line break, or `text` as one message over a WebSocket; 1 when queued, 0 when there is no connection |
+| `net_write(text)` | sends `text` as it is, without a line break; the same as `net_send` over a WebSocket; returns as `net_send` |
+| `net_lines` | the number of received lines or messages waiting |
+| `net_read` | the next received line or message without its line break, an empty string when none is waiting |
 | `net_error` | why the connection failed, as the runtime put it, or an empty string |
 | `net_close` | closes the connection |
 
@@ -259,8 +271,10 @@ is queued and goes out once the connection is up, so a program can open and send
 straight away; whether it got through shows in `net_status`, which ends up at 2, or at -1 with
 `net_error` saying why (*failed to connect to /10.0.2.2 (port 7778) ... ECONNREFUSED* on the
 IDE's emulator). A refused connection fails at once, but one to a host that does not answer
-at all lasts until the operating system gives up, which can take minutes, so a program that wants a shorter limit counts it
-itself and calls `net_close`.
+at all lasts until the operating system gives up, which can take minutes, so a program that wants
+a shorter limit counts it itself and calls `net_close`.
+
+### Lines
 
 A line ends at `chr(10)`, and a `chr(13)` before it is dropped, so servers that end lines either
 way work. `net_send` ends lines with `chr(10)` alone; a protocol that wants `chr(13) + chr(10)`,
@@ -272,10 +286,35 @@ A line longer than 64 KB arrives in 64 KB pieces, and bytes that are not valid U
 U+FFFD.
 
 The server is anything that speaks lines over TCP. Between the IDE's emulator on a development
-machine and a server on that machine, the address is `10.0.2.2`. The connection is plain TCP,
-not TLS, so nothing sent over it is private. The runtime opens it through the MIDP
-`socket://` connection, which the IDE's emulator, exported apks and J2ME Loader support; on an
-old phone it needs MIDP 2.0, and the phone may ask the user before connecting.
+machine and a server on that machine, the address is `10.0.2.2`.
+
+### WebSocket
+
+A WebSocket begins as an HTTP request, so it passes where a bare TCP connection does not: through
+Cloudflare, which hides the address of the server, through its tunnels to a machine with no open
+port, and to hosts that only take HTTP. The server is any WebSocket server, the `ws` package of
+Node.js for one.
+
+What travels is messages rather than lines: one `net_send` arrives there as one text message, and
+one message from the server is one `net_read`. A line break at the end of it is dropped, one in the
+middle stays. A message sent as binary is read as UTF-8 text all the same, and one longer than 64 KB
+arrives in 64 KB pieces. The library answers the pings of the server and sends one of its own after
+30 seconds in which it sent nothing, since Cloudflare drops a connection that has been silent for
+100. When the server refuses, `net_error` carries its answer, such as *no websocket there: HTTP/1.1
+403 Forbidden*.
+
+### Encryption
+
+`socket://` and `ws://` are not encrypted, so nothing sent over them is private; `ssl://` and
+`wss://` are. The IDE's emulator and exported apks also check that the certificate of the server is
+valid, trusted by Android and issued for that host, and fail with -1 otherwise, so a self-signed
+certificate is refused: a server under test is easier to reach over `ws://` or `socket://`. J2ME
+Loader accepts any certificate, so there the connection is encrypted, but whoever sits on the way
+can pose as the server.
+
+The runtime opens the connection through the MIDP `socket://` and `ssl://`, which the IDE's emulator,
+exported apks and J2ME Loader support; an old phone needs MIDP 2.0, may ask the user before
+connecting, and rarely knows a version of TLS that a server of today still accepts.
 
 ## Building
 
