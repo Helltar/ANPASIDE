@@ -30,20 +30,16 @@ import org.microemu.cldc.SecurityInfoImpl;
 import org.microemu.microedition.io.ConnectionImplementation;
 
 import java.io.IOException;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 
 import javax.microedition.io.SecureConnection;
 import javax.microedition.io.SecurityInfo;
-import javax.net.ssl.SSLContext;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 public class Connection extends org.microemu.cldc.socket.SocketConnection implements SecureConnection, ConnectionImplementation {
 
@@ -64,36 +60,22 @@ public class Connection extends org.microemu.cldc.socket.SocketConnection implem
 		int port = Integer.parseInt(name.substring(portSepIndex + 1));
 		String host = name.substring("ssl://".length(), portSepIndex);
 
-		// TODO validate certificate chains
-		TrustManager[] trustAllCerts = new TrustManager[]{
-				new X509TrustManager() {
-					@Override
-					public X509Certificate[] getAcceptedIssuers() {
-						return null;
-					}
-
-					@Override
-					public void checkClientTrusted(
-							X509Certificate[] certs, String authType) {
-					}
-
-					@Override
-					public void checkServerTrusted(
-							X509Certificate[] certs, String authType) {
-					}
-				}
-		};
+		// the default factory checks the certificate chain against the trust store of the system,
+		// but not whose certificate it is, so the host name is checked separately
+		SSLSocket sslSocket = (SSLSocket) SSLSocketFactory.getDefault().createSocket(host, port);
 
 		try {
-			SSLContext sc = SSLContext.getInstance("SSL");
-			sc.init(null, trustAllCerts, new SecureRandom());
-			SSLSocketFactory factory = sc.getSocketFactory();
-			socket = factory.createSocket(host, port);
-		} catch (NoSuchAlgorithmException ex) {
-			throw new IOException(ex.toString());
-		} catch (KeyManagementException ex) {
-			throw new IOException(ex.toString());
+			sslSocket.startHandshake();
+
+			if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, sslSocket.getSession())) {
+				throw new SSLPeerUnverifiedException("The certificate is not for " + host);
+			}
+		} catch (IOException ex) {
+			sslSocket.close();
+			throw ex;
 		}
+
+		socket = sslSocket;
 
 		return this;
 	}

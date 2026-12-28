@@ -87,6 +87,10 @@ Added or changed:
     anpaside.screen.inset.<left|top|right|bottom> system properties with that
     distance in pixels of the current canvas, so that a midlet can keep its
     controls where they are seen. Upstream has nothing of the kind
+  - an ssl:// connection checks the certificate of the server against the trust
+    store of the system, and that it was issued for the host connected to.
+    Upstream accepts any certificate, so whoever sits on the way could pose as
+    the server
   - consumer-rules.pro keeps every class a midlet can resolve by name, and the
     gson-mapped emulator profile, in any application that shrinks this module
     with R8; upstream ships its rules with the application instead
